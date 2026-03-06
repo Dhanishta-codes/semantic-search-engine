@@ -1,0 +1,24 @@
+version: "3.9"
+
+services:
+  semantic-search:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: semantic-search-api
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount generated data directories — NOT baked into image (see Dockerfile)
+      # Run the pipeline locally first, then these mount into the container:
+      #   python src/ingest.py
+      #   python src/cluster.py
+      - ./chroma_db:/app/chroma_db
+      - ./embeddings:/app/embeddings
+      - ./clustering:/app/clustering
+    environment:
+      # Tunable without rebuilding the image
+      - SIM_THRESHOLD=0.90
+      - N_CLUSTERS=15
+      - N_RESULTS=5
+    restart: unless-stopped
