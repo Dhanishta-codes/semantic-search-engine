@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Semantic Search</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist+Mono:wght@300;400;500&display=swap"
+        rel="stylesheet" />
+    <style>
+        :root {
+            --bg: #f7f4f0;
+            --bg2: #efecea;
+            --surface: #ffffff;
+            --border: #ddd9d4;
+            --border-2: #ccc8c2;
+            --text: #18160f;
+            --text-2: #5a5650;
+            --muted: #9a958e;
+            --accent: #b84c1e;
+            --accent-soft: #f2e8e3;
+            --accent-mid: #d4603a;
+            --green: #2d6e4e;
+            --green-soft: #e3f0ea;
+            --mono: 'Geist Mono', monospace;
+            --serif: 'Instrument Serif', serif;
+            --r: 8px;
+            --r-sm: 5px;
+        }
+
+        [data-theme="dark"] {
+            --bg: #0f0d0b;
+            --bg2: #161410;
+            --surface: #1c1916;
+            --border: #2a2722;
+            --border-2: #383430;
+            --text: #ede9e3;
+            --text-2: #a09a92;
+            --muted: #5e5a54;
+            --accent: #e06040;
+            --accent-soft: #2a1610;
+            --accent-mid: #c85030;
+            --green: #4a9e72;
+            --green-soft: #0e2218;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            font-size: 15px;
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: var(--mono);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            transition: background 0.25s, color 0.25s;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            opacity: 0.02;
+            pointer-events: none;
+            z-index: 999;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+            background-size: 128px;
+        }
+
+        /* ── Topbar ── */
+        .topbar {
+            border-bottom: 1px solid var(--border);
+            padding: 0 32px;
+            height: 52px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            backdrop-filter: blur(8px);
+        }
+
+        .logo {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .logo-word {
+            font-family: var(--serif);
+            font-size: 1.25rem;
+            color: var(--text);
+            letter-spacing: -0.01em;
+        }
+
+        .logo-word em {
+            color: var(--accent);
+            font-style: italic;
+        }
+
+        .logo-pill {
+            font-size: 0.65rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--muted);
+            border: 1px solid var(--border);
+            padding: 2px 7px;
+            border-radius: 99px;
+        }
+
+        .topbar-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .theme-toggle {
+            width: 36px;
+            height: 20px;
+            background: var(--border-2);
+            border-radius: 99px;
+            border: none;
+            cursor: pointer;
+            position: relative;
+            transition: background 0.2s;
+        }
+
+        .theme-toggle::after {
+            content: '';
+            position: absolute;
+            left: 3px;
+            top: 3px;
+            width: 14px;
+            height: 14px;
+            background: var(--surface);
+            border-radius: 50%;
+            transition: transform 0.2s;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+
+        [data-theme="dark"] .theme-toggle::after {
+            transform: translateX(16px);
+        }
+
+        [data-theme="dark"] .theme-toggle {
+            background: var(--accent);
+        }
+
+        .theme-lbl {
+            font-size: 0.68rem;
+            color: var(--muted);
+            letter-spacing: 0.04em;
+        }
+
+        /* ── Main layout ── */
+        main {
+            display: grid;
+            grid-template-columns: 1fr 268px;
+            max-width: 1080px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .col-main {
+            padding: 40px 40px 80px;
+            border-right: 1px solid var(--border);
+            min-height: calc(100vh - 52px);
+        }
+
+        /* ── Hero ── */
+        .hero {
+            margin-bottom: 32px;
+        }
+
+        .hero-h {
+            font-family: var(--serif);
+            font-size: 2.4rem;
+            line-height: 1.1;
+            letter-spacing: -0.02em;
+            color: var(--text);
+            margin-bottom: 8px;
+        }
+
+        .hero-h em {
+            color: var(--accent);
+            font-style: italic;
+        }
+
+        .hero-sub {
+            font-size: 0.78rem;
+            color: var(--muted);
+            line-height: 1.65;
+            max-width: 420px;
+        }
+
+        /* ── Search ── */
+        .search-area {
+            margin-bottom: 32px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .q-input {
+            flex: 1;
+            padding: 13px 16px;
+            font-family: var(--mono);
+            font-size: 0.88rem;
+            background: var(--surface);
+            border: 1.5px solid var(--border);
+            border-radius: var(--r);
+            color: var(--text);
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .q-input::placeholder {
+            color: var(--muted);
+        }
+
+        .q-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-soft);
+        }
+
+        .go-btn {
+            padding: 11px 22px;
+            background: var(--text);
+            color: var(--bg);
+            border: none;
+            border-radius: var(--r);
+            font-family: var(--mono);
+            font-size: 0.78rem;
+            font-weight: 500;
+            letter-spacing: 0.04em;
+            cursor: pointer;
+            transition: opacity 0.15s, transform 0.1s;
+            white-space: nowrap;
+        }
+
+        .go-btn:hover:not(:disabled) {
+            opacity: 0.82;
+        }
+
+        .go-btn:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        .go-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .sugs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .sug {
+            font-size: 0.7rem;
+            color: var(--text-2);
+            border: 1px solid var(--border);
+            border-radius: 99px;
+            padding: 3px 10px;
+            cursor: pointer;
+            background: var(--surface);
+            transition: border-color 0.15s, color 0.15s, background 0.15s;
+            letter-spacing: 0.02em;
+        }
+
+        .sug:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .divider {
+            height: 1px;
+            background: var(--border);
+            margin: 24px 0;
+        }
+
+        /* ── Result meta ── */
+        .result-meta {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.68rem;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            font-weight: 500;
+            padding: 3px 9px;
+            border-radius: 4px;
+        }
+
+        .bdot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: currentColor;
+            flex-shrink: 0;
+        }
+
+        .badge.hit {
+            background: var(--green-soft);
+            color: var(--green);
+        }
+
+        .badge.miss {
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+
+        .meta-chip {
+            font-size: 0.68rem;
+            color: var(--muted);
+            letter-spacing: 0.04em;
+        }
+
+        .meta-chip span {
+            color: var(--text-2);
+        }
+
+        /* ── Cards ── */
+        .results-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .rcard {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--r);
+            padding: 14px 16px;
+            transition: border-color 0.15s, transform 0.15s;
+            animation: slideUp 0.25s ease both;
+        }
+
+        .rcard:hover {
+            border-color: var(--border-2);
+            transform: translateY(-1px);
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .rcard:nth-child(1) {
+            animation-delay: 0.00s;
+        }
+
+        .rcard:nth-child(2) {
+            animation-delay: 0.05s;
+        }
+
+        .rcard:nth-child(3) {
+            animation-delay: 0.10s;
+        }
+
+        .rcard:nth-child(4) {
+            animation-delay: 0.15s;
+        }
+
+        .rcard:nth-child(5) {
+            animation-delay: 0.20s;
+        }
+
+        .rcard-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .rcard-cat {
+            font-size: 0.67rem;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            color: var(--accent);
+            font-weight: 500;
+        }
+
+        .rcard-score {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.68rem;
+            color: var(--muted);
+        }
+
+        .score-bar {
+            width: 40px;
+            height: 3px;
+            background: var(--border);
+            border-radius: 99px;
+            overflow: hidden;
+        }
+
+        .score-fill {
+            height: 100%;
+            background: var(--accent-mid);
+            border-radius: 99px;
+        }
+
+        .rcard-text {
+            font-size: 0.8rem;
+            line-height: 1.85;
+            color: var(--text-2);
+        }
+
+        /* ── Empty / loading ── */
+        .empty {
+            padding: 60px 0 40px;
+            text-align: center;
+        }
+
+        .empty-icon {
+            font-size: 2rem;
+            margin-bottom: 12px;
+            opacity: 0.25;
+        }
+
+        .empty-title {
+            font-family: var(--serif);
+            font-size: 1.4rem;
+            color: var(--text);
+            margin-bottom: 6px;
+        }
+
+        .empty-sub {
+            font-size: 0.77rem;
+            color: var(--muted);
+            line-height: 1.7;
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 32px 0;
+            color: var(--muted);
+            font-size: 0.8rem;
+        }
+
+        .spin {
+            width: 15px;
+            height: 15px;
+            border: 2px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.65s linear infinite;
+            flex-shrink: 0;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .err {
+            padding: 12px 14px;
+            background: var(--accent-soft);
+            border: 1px solid var(--accent);
+            border-radius: var(--r-sm);
+            font-size: 0.78rem;
+            color: var(--accent);
+            line-height: 1.5;
+        }
+
+        /* ── Sidebar ── */
+        .col-side {
+            padding: 40px 24px;
+        }
+
+        .side-section {
+            margin-bottom: 28px;
+        }
+
+        .side-lbl {
+            font-size: 0.65rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 12px;
+            font-weight: 500;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .stat-cell {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--r-sm);
+            padding: 10px 12px;
+        }
+
+        .stat-val {
+            font-family: var(--serif);
+            font-size: 1.5rem;
+            color: var(--text);
+            line-height: 1;
+            margin-bottom: 3px;
+        }
+
+        .stat-key {
+            font-size: 0.65rem;
+            color: var(--muted);
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .hit-rate-bar {
+            margin-top: 8px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--r-sm);
+            padding: 10px 12px;
+        }
+
+        .hr-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+
+        .hr-label span:first-child {
+            font-size: 0.65rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+
+        .hr-label span:last-child {
+            font-size: 0.75rem;
+            color: var(--text);
+            font-weight: 500;
+        }
+
+        .bar-track {
+            height: 4px;
+            background: var(--border);
+            border-radius: 99px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--green), var(--accent));
+            border-radius: 99px;
+            transition: width 0.5s ease;
+        }
+
+        .flush-btn {
+            width: 100%;
+            padding: 8px;
+            background: none;
+            border: 1px solid var(--border);
+            border-radius: var(--r-sm);
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            color: var(--muted);
+            cursor: pointer;
+            letter-spacing: 0.04em;
+            transition: border-color 0.15s, color 0.15s;
+            margin-top: 8px;
+        }
+
+        .flush-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .hist-item {
+            font-size: 0.72rem;
+            color: var(--text-2);
+            padding: 5px 8px;
+            border-radius: var(--r-sm);
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            transition: background 0.12s, color 0.12s;
+            border: 1px solid transparent;
+        }
+
+        .hist-item:hover {
+            background: var(--accent-soft);
+            color: var(--accent);
+            border-color: var(--border);
+        }
+
+        .stack-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .stack-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.72rem;
+        }
+
+        .sdot {
+            width: 5px;
+            height: 5px;
+            background: var(--accent);
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .sname {
+            color: var(--text-2);
+        }
+
+        .sver {
+            color: var(--muted);
+            margin-left: auto;
+        }
+
+        @media (max-width: 700px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+
+            .col-side {
+                border-top: 1px solid var(--border);
+                padding: 24px;
+            }
+
+            .col-main {
+                padding: 28px 20px 60px;
+                border-right: none;
+            }
+
+            .topbar {
+                padding: 0 20px;
+            }
+
+            .hero-h {
+                font-size: 1.8rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="page">
+
+        <header class="topbar">
+            <div class="logo">
+                <div class="logo-word">semantic<em>search</em></div>
+                <div class="logo-pill">v1.0</div>
+            </div>
+            <div class="topbar-right">
+                <span class="theme-lbl" id="themeLbl">light</span>
+                <button class="theme-toggle" onclick="toggleTheme()"></button>
+            </div>
+        </header>
+
+        <main>
+            <section class="col-main">
+
+                <div class="hero">
+                    <h1 class="hero-h">Find what<br />you're <em>looking for</em></h1>
+                    <p class="hero-sub">Semantic search over 20 Newsgroups — MiniLM embeddings, fuzzy C-means
+                        clustering, cluster-aware cache.</p>
+                </div>
+
+                <div class="search-area">
+                    <div class="input-row">
+                        <input class="q-input" id="qi" type="text"
+                            placeholder="e.g. space shuttle accidents, encryption algorithms..." autocomplete="off"
+                            onkeydown="if(event.key==='Enter') go()" />
+                        <button class="go-btn" id="goBtn" onclick="go()">Search →</button>
+                    </div>
+                    <div class="sugs">
+                        <span class="sug" onclick="fas('health risks of smoking')">health risks of smoking</span>
+                        <span class="sug" onclick="fas('NASA space missions')">NASA space missions</span>
+                        <span class="sug" onclick="fas('gun control legislation')">gun control legislation</span>
+                        <span class="sug" onclick="fas('cryptography algorithms')">cryptography algorithms</span>
+                        <span class="sug" onclick="fas('Middle East conflict')">Middle East conflict</span>
+                    </div>
+                </div>
+
+                <div class="divider"></div>
+
+                <div id="out">
+                    <div class="empty">
+                        <div class="empty-icon">⌕</div>
+                        <div class="empty-title">Ready to search</div>
+                        <div class="empty-sub">Type a query or pick a suggestion above.<br />Results are fetched via
+                            dense vector similarity.</div>
+                    </div>
+                </div>
+
+            </section>
+
+            <aside class="col-side">
+
+                <div class="side-section">
+                    <div class="side-lbl">Cache Stats</div>
+                    <div class="stats-grid">
+                        <div class="stat-cell">
+                            <div class="stat-val" id="sE">—</div>
+                            <div class="stat-key">Entries</div>
+                        </div>
+                        <div class="stat-cell">
+                            <div class="stat-val" id="sH">—</div>
+                            <div class="stat-key">Hits</div>
+                        </div>
+                        <div class="stat-cell">
+                            <div class="stat-val" id="sM">—</div>
+                            <div class="stat-key">Misses</div>
+                        </div>
+                        <div class="stat-cell">
+                            <div class="stat-val" id="sR">—</div>
+                            <div class="stat-key">Hit Rate</div>
+                        </div>
+                    </div>
+                    <div class="hit-rate-bar">
+                        <div class="hr-label"><span>Hit Rate</span><span id="sRp">0%</span></div>
+                        <div class="bar-track">
+                            <div class="bar-fill" id="sBar" style="width:0%"></div>
+                        </div>
+                    </div>
+                    <button class="flush-btn" onclick="flush()">↺ flush cache</button>
+                </div>
+
+                <div class="side-section">
+                    <div class="side-lbl">Recent Queries</div>
+                    <div class="history-list" id="histList">
+                        <div style="font-size:0.72rem;color:var(--muted)">No queries yet.</div>
+                    </div>
+                </div>
+
+                <div class="side-section">
+                    <div class="side-lbl">Stack</div>
+                    <div class="stack-list">
+                        <div class="stack-item">
+                            <div class="sdot"></div><span class="sname">all-MiniLM-L6-v2</span><span
+                                class="sver">384d</span>
+                        </div>
+                        <div class="stack-item">
+                            <div class="sdot"></div><span class="sname">ChromaDB</span><span class="sver">HNSW</span>
+                        </div>
+                        <div class="stack-item">
+                            <div class="sdot"></div><span class="sname">Fuzzy C-Means</span><span
+                                class="sver">k=15</span>
+                        </div>
+                        <div class="stack-item">
+                            <div class="sdot"></div><span class="sname">Semantic Cache</span><span
+                                class="sver">τ=0.90</span>
+                        </div>
+                        <div class="stack-item">
+                            <div class="sdot"></div><span class="sname">FastAPI</span><span class="sver">uvicorn</span>
+                        </div>
+                    </div>
+                </div>
+
+            </aside>
+        </main>
+    </div>
+
+    <script>
+        const API = '';
+        let hist = [];
+
+        function toggleTheme() {
+            const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+            document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+            document.getElementById('themeLbl').textContent = dark ? 'light' : 'dark';
+        }
+
+        async function loadStats() {
+            try {
+                const d = await (await fetch(`${API}/cache/stats`)).json();
+                document.getElementById('sE').textContent = d.total_entries;
+                document.getElementById('sH').textContent = d.hit_count;
+                document.getElementById('sM').textContent = d.miss_count;
+                const p = Math.round(d.hit_rate * 100);
+                document.getElementById('sR').textContent = p + '%';
+                document.getElementById('sRp').textContent = p + '%';
+                document.getElementById('sBar').style.width = p + '%';
+            } catch (e) { }
+        }
+
+        async function flush() {
+            await fetch(`${API}/cache`, { method: 'DELETE' });
+            await loadStats();
+            set(`<div class="empty"><div class="empty-icon">✓</div><div class="empty-title">Cache flushed</div><div class="empty-sub">All entries cleared.</div></div>`);
+        }
+
+        function fas(q) { document.getElementById('qi').value = q; go(); }
+
+        async function go() {
+            const q = document.getElementById('qi').value.trim();
+            if (!q) return;
+            const btn = document.getElementById('goBtn');
+            btn.disabled = true; btn.textContent = '...';
+            set(`<div class="loading"><div class="spin"></div>Searching corpus...</div>`);
+            try {
+                const r = await fetch(`${API}/query`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query: q })
+                });
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                const d = await r.json();
+                render(d);
+                addHist(q);
+                await loadStats();
+            } catch (e) {
+                set(`<div class="err">⚠ ${e.message}. Is the API server running?</div>`);
+            }
+            btn.disabled = false; btn.textContent = 'Search →';
+        }
+
+        function render(d) {
+            const docs = d.result?.documents || [];
+            let h = `<div class="result-meta">`;
+            h += d.cache_hit
+                ? `<div class="badge hit"><div class="bdot"></div>Cache hit · ${(d.similarity_score * 100).toFixed(1)}%</div>`
+                : `<div class="badge miss"><div class="bdot"></div>Cache miss · fresh</div>`;
+            h += `<span class="meta-chip">cluster <span>C${d.dominant_cluster}</span></span>`;
+            if (d.cache_hit) h += `<span class="meta-chip">matched <span>"${x(d.matched_query)}"</span></span>`;
+            h += `</div>`;
+            if (!docs.length) {
+                h += `<div class="empty"><div class="empty-sub">No results found.</div></div>`;
+            } else {
+                h += `<div class="results-list">`;
+                docs.forEach(doc => {
+                    const p = Math.round(doc.similarity * 100);
+                    h += `<div class="rcard">
+          <div class="rcard-head">
+            <span class="rcard-cat">${x(doc.category)}</span>
+            <div class="rcard-score">
+              <div class="score-bar"><div class="score-fill" style="width:${p}%"></div></div>${p}%
+            </div>
+          </div>
+          <div class="rcard-text">${x(doc.text)}</div>
+        </div>`;
+                });
+                h += `</div>`;
+            }
+            set(h);
+        }
+
+        function addHist(q) {
+            hist = [q, ...hist.filter(v => v !== q)].slice(0, 6);
+            const el = document.getElementById('histList');
+            el.innerHTML = hist.length
+                ? hist.map(h => `<div class="hist-item" onclick="fas('${xa(h)}')">${x(h)}</div>`).join('')
+                : `<div style="font-size:0.72rem;color:var(--muted)">No queries yet.</div>`;
+        }
+
+        function set(html) { document.getElementById('out').innerHTML = html; }
+        function x(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+        function xa(s) { return String(s).replace(/'/g, "\\'"); }
+
+        loadStats();
+        setInterval(loadStats, 8000);
+        document.getElementById('qi').focus();
+    </script>
+</body>
+
+</html>     

@@ -33,7 +33,9 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from sentence_transformers import SentenceTransformer
 import chromadb
-
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+import pathlib
 # Add project root to path so src.cache is importable
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from src.cache import SemanticCache
@@ -365,6 +367,11 @@ async def health():
         "cache_entries":     cache.stats()["total_entries"] if cache else 0
     }
 
+@app.get("/", response_class=HTMLResponse)
+async def root():
+    """Serve the search UI."""
+    html_path = pathlib.Path(__file__).parent.parent / "index.html"
+    return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
 
 @app.get("/")
 async def root():
